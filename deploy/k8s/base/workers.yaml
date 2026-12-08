@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: models
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: {{ config.storage.models | tojson }}
+{% if config.cluster.storage_class %}
+  storageClassName: {{ config.cluster.storage_class | tojson }}
+{% endif %}
+{% for slot in ['a', 'b'] %}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-{{ slot }}
+spec:
+  replicas: {{ config.replicas['worker-' ~ slot] }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: t2i-worker
+      group: group-{{ slot }}
+  template:
+    metadata:
+      labels:
+        app: t2i-worker
+        group: group-{{ slot }}
+    spec:
+      automountServiceAccountToken: false
+{% if config.cluster.image_pull_secret %}
+      imagePullSecrets:
+      - name: {{ config.cluster.image_pull_secret | tojson }}
+{% endif %}
+      terminationGracePeriodSeconds: {{ config.application.worker_drain_seconds + 45 }}
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+      containers:
+      - name: worker
+        image: t2i-worker
+        resources: {{ config.resources.worker | tojson }}
+        env:
+        - name: PROFILE_URL
+          value: http://profile:8081
+        - name: PROFILE_TMP_DIR
+          value: /profile-tmp
+        - name: GROUP_ID
+          value: {{ config.application.groups[loop.index0] | tojson }}
+        - name: WORKER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ config.cluster.application_secret | tojson }}
+              key: WORKER_TOKEN
+        - name: K8S_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: K8S_NAMESPACE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: K8S_POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: K8S_POD_UID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: K8S_DEPLOYMENT_NAME
+          value: ""
+        - name: K8S_CONTAINER_NAME
+          value: ""
+        - name: OTEL_SERVICE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['app']
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: service.version={{ config.otel.version }},deployment.environment.name={{ config.otel.environment }},k8s.node.name=$(K8S_NODE_NAME),k8s.namespace.name=$(K8S_NAMESPACE_NAME),k8s.pod.name=$(K8S_POD_NAME),k8s.pod.uid=$(K8S_POD_UID),k8s.deployment.name=$(K8S_DEPLOYMENT_NAME),k8s.container.name=$(K8S_CONTAINER_NAME),host=$(K8S_NODE_NAME),pod_name=$(K8S_POD_NAME),pod_namespace=$(K8S_NAMESPACE_NAME)
+{% set otel_env = dict(config.otel.env, **config.otel.worker_env) %}
+{% include "otel-env.j2" %}
+        envFrom:
+        - configMapRef:
+            name: t2i-worker-config
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - from pathlib import Path; import time; p=Path('/tmp/t2i-ready'); raise
+              SystemExit(0 if p.exists() and time.time()-p.stat().st_mtime<30 else 1)
+          periodSeconds: 10
+        volumeMounts:
+        - name: profile-temp
+          mountPath: /profile-tmp
+        - name: models
+          mountPath: /models
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: profile-temp
+        emptyDir:
+          sizeLimit: 160Mi
+      - name: models
+        persistentVolumeClaim:
+          claimName: models
+      - name: tmp
+        emptyDir: {}
+{% endfor %}

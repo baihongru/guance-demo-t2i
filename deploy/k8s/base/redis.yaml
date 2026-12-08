@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ config.storage.redis | tojson }}
+{% if config.cluster.storage_class %}
+  storageClassName: {{ config.cluster.storage_class | tojson }}
+{% endif %}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: {{ config.replicas['redis'] }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: t2i-redis
+  template:
+    metadata:
+      labels:
+        app: t2i-redis
+    spec:
+      automountServiceAccountToken: false
+{% if config.cluster.image_pull_secret %}
+      imagePullSecrets:
+      - name: {{ config.cluster.image_pull_secret | tojson }}
+{% endif %}
+      containers:
+      - name: redis
+        image: redis
+        resources: {{ config.resources.redis | tojson }}
+        args:
+        - redis-server
+        - --appendonly
+        - 'yes'
+        - --maxmemory
+        - 128mb
+        - --maxmemory-policy
+        - noeviction
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+        livenessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: redis-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: t2i-redis
+  ports:
+  - port: 6379
+    targetPort: 6379

@@ -1,0 +1,14 @@
+# Direct runtime dependencies; resolve on Linux x86_64 / CPython 3.11.
+# Regenerate requirements.lock with make update-worker-lock from the repository root.
+redis==5.2.1
+requests==2.32.3
+torch==2.6.0+cpu
+diffusers==0.32.2
+transformers==4.49.0
+accelerate==1.4.0
+numpy==1.26.4
+Pillow==11.1.0
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+opentelemetry-instrumentation-system-metrics==0.67b1

@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: {{ config.replicas['frontend'] }}
+  selector:
+    matchLabels:
+      app: t2i-frontend
+  template:
+    metadata:
+      labels:
+        app: t2i-frontend
+    spec:
+      automountServiceAccountToken: false
+{% if config.cluster.image_pull_secret %}
+      imagePullSecrets:
+      - name: {{ config.cluster.image_pull_secret | tojson }}
+{% endif %}
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+      containers:
+      - name: frontend
+        image: t2i-frontend
+        resources: {{ config.resources.frontend | tojson }}
+        env:
+        - name: API_UPSTREAM
+          value: api:8080
+        ports:
+        - containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: public-config
+          mountPath: /etc/t2i-public
+          readOnly: true
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: public-config
+        configMap:
+          name: t2i-frontend-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+{% if config.cluster.node_port %}
+  type: NodePort
+  externalTrafficPolicy: Local
+{% endif %}
+  selector:
+    app: t2i-frontend
+  ports:
+  - port: 8080
+    targetPort: 8080
+{% if config.cluster.node_port %}
+    nodePort: {{ config.cluster.node_port | tojson }}
+{% endif %}

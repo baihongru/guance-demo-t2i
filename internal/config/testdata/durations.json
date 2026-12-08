@@ -1,0 +1,9 @@
+[
+  {"value":"1ms","valid":true},
+  {"value":"1m0.25s","valid":true},
+  {"value":"","valid":false},
+  {"value":"30","valid":false},
+  {"value":"0.1ms","valid":false},
+  {"value":"0s","valid":false},
+  {"value":"999999999h","valid":false}
+]

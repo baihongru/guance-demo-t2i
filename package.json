@@ -1,0 +1,12 @@
+{
+  "name": "t2i-browser-tests",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:browser": "node scripts/browser.cjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

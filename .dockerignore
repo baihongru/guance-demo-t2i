@@ -1,0 +1,17 @@
+**/.git
+**/.cache
+**/.venv
+**/.env*
+**/.local
+**/.runtime
+**/node_modules
+**/artifacts
+**/models
+**/dist
+**/__pycache__
+**/*.egg-info
+**/*.pyc
+**/*.test
+
+deploy/*.local.json
+deploy/*.local.json.*

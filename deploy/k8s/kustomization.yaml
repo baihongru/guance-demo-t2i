@@ -1,0 +1,76 @@
+# Rendered by the standard Make entry; deployment declarations live in these templates.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: {{ config.cluster.namespace | tojson }}
+resources:
+- base
+# Keep replacements at the final composition layer so namePrefix/nameSuffix apply first.
+# Each instrumented Deployment has one container; index 0 follows it when renamed.
+replacements:
+{% for workload in ['api', 'worker-a', 'worker-b', 'profile'] %}
+- source:
+    kind: Deployment
+    name: {{ workload }}
+    fieldPath: metadata.name
+  targets:
+  - select:
+      kind: Deployment
+      name: {{ workload }}
+    fieldPaths:
+    - spec.template.spec.containers.0.env.[name=K8S_DEPLOYMENT_NAME].value
+- source:
+    kind: Deployment
+    name: {{ workload }}
+    fieldPath: spec.template.spec.containers.0.name
+  targets:
+  - select:
+      kind: Deployment
+      name: {{ workload }}
+    fieldPaths:
+    - spec.template.spec.containers.0.env.[name=K8S_CONTAINER_NAME].value
+{% endfor %}
+labels:
+- pairs:
+    app.kubernetes.io/part-of: guance-demo-t2i
+  includeSelectors: false
+  includeTemplates: true
+configMapGenerator:
+- name: t2i-api-config
+  literals:
+  - REDIS_URL=redis://redis:6379/0
+  - {{ ('APP_USERNAME=' ~ config.application.username) | tojson }}
+  - {{ ('PUBLIC_ORIGIN=' ~ config.cluster.public_origin) | tojson }}
+  - {{ ('WORKER_GROUPS=' ~ (config.application.groups | join(','))) | tojson }}
+  - {{ ('MAX_ACTIVE_TASKS=' ~ config.application.max_active) | tojson }}
+  - {{ ('QUEUE_TIMEOUT=' ~ config.application.queue_timeout) | tojson }}
+  - {{ ('TASK_RETENTION=' ~ config.application.retention) | tojson }}
+  - {{ ('CLEANUP_INTERVAL=' ~ config.application.cleanup_interval) | tojson }}
+  - {{ ('TRUSTED_PROXY_CIDRS=' ~ (config.cluster.trusted_proxy_cidrs | join(','))) | tojson }}
+- name: t2i-worker-config
+  literals:
+  - REDIS_URL=redis://redis:6379/0
+  - API_URL=http://api:8080
+  - MODEL_PATH=/models/tiny-sd
+  - {{ ('TORCH_THREADS=' ~ config.application.torch_threads) | tojson }}
+  - {{ ('INFERENCE_STEPS=' ~ config.application.inference_steps) | tojson }}
+  - {{ ('LEASE_MS=' ~ config.application.lease_ms) | tojson }}
+  - {{ ('EXECUTION_TIMEOUT_MS=' ~ config.application.execution_timeout_ms) | tojson }}
+  - {{ ('WORKER_DRAIN_SECONDS=' ~ config.application.worker_drain_seconds) | tojson }}
+- name: t2i-frontend-config
+  literals:
+  - {{ ('rum-config.json=' ~ (public_rum | tojson)) | tojson }}
+images:
+- name: redis
+  newName: {{ images.redis.split('@')[0] | tojson }}
+  digest: {{ images.redis.split('@')[1] | tojson }}
+{% for component in ['api', 'worker', 'frontend', 'profile'] %}
+{% set reference = releases.get(component, {}).get('digest') or ((config.build.registry or 'local/t2i') ~ '/' ~ component ~ ':' ~ config.build.tag) %}
+- name: t2i-{{ component }}
+{% if '@' in reference %}
+  newName: {{ reference.split('@')[0] | tojson }}
+  digest: {{ reference.split('@')[1] | tojson }}
+{% else %}
+  newName: {{ reference.rsplit(':', 1)[0] | tojson }}
+  newTag: {{ reference.rsplit(':', 1)[1] | tojson }}
+{% endif %}
+{% endfor %}

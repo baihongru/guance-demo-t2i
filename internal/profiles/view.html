@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Profile · Perfetto</title>
+<style>
+:root{color-scheme:light;--surface:#fff;--background:#f6f7f9;--text:#212936;--muted:#677383;--line:#e0e5ec;--soft:#edf1f6;--accent:#d9edaa}
+*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--background);font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);padding:7px 12px;font:inherit;cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid #537745;outline-offset:3px}button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}button.primary{background:var(--accent);color:#263319;border-color:transparent}button.primary:hover:not(:disabled){background:#cce398}[hidden]{display:none!important}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:320px;overflow:hidden}.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0}.brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:650;letter-spacing:-.3px;margin:0}.logo{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--accent);color:#263319}.status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin:0}.status::before{content:"";width:6px;height:6px;border-radius:50%;background:#9da7b4;flex-shrink:0}.status[data-state=ready]::before{background:#55864d}.status[data-state=failed]::before{background:#b65b44}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}button[aria-expanded=true],button[aria-pressed=true]{background:var(--soft)}
+.summary{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:35px;padding:8px 20px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);flex-shrink:0}.summary code{color:var(--text);font:12px ui-monospace,monospace}.summary .engine{margin-left:auto}.notice{display:flex;align-items:center;gap:14px;padding:8px 20px;background:#fff5ec;color:#7f4525;border-bottom:1px solid #f0dac8;flex-shrink:0}.notice p{margin:0;flex:1;overflow-wrap:anywhere}.notice button{flex-shrink:0}
+.workspace{position:relative;display:flex;flex:1;min-height:0;min-width:0}.analysis{flex:1;min-width:0;position:relative;background:var(--surface)}iframe{display:block;width:100%;height:100%;border:0;background:var(--surface)}.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted);gap:12px}.empty strong{color:var(--text);font-size:16px;font-weight:500}.empty p{margin:0;max-width:420px;overflow-wrap:anywhere}
+.drawer{width:328px;flex:0 0 328px;min-height:0;padding:18px 20px;background:var(--surface);border-left:1px solid var(--line);overflow:auto}.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.drawer-head h2{font-size:15px;margin:0;font-weight:600}.close{padding:5px;border:0}.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin-bottom:18px}.tabs button{border:0;border-radius:0;background:none;padding:0 0 10px;color:var(--muted)}.tabs button[aria-selected=true]{border-bottom:2px solid var(--text);color:var(--text)}dl{margin:0;display:grid;gap:5px}dt{margin-top:12px;font-size:12px;color:var(--muted)}dt:first-child{margin-top:0}dd{margin:0;font-size:13px;overflow-wrap:anywhere}dd.code{font:12px/1.7 ui-monospace,monospace}.scope{border-top:1px solid var(--line);padding-top:14px;margin-top:20px;color:var(--muted);font-size:12px}.scope h3{font-size:13px;font-weight:500;color:var(--text);margin:0 0 8px}.scope p{margin:7px 0;overflow-wrap:anywhere}.scope ul{padding-left:18px;margin:8px 0}details{margin-top:18px}summary{cursor:pointer;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.7 ui-monospace,monospace;background:var(--background);padding:12px;border-radius:6px}.span-row{padding:12px 0;border-bottom:1px solid var(--line)}.span-row:first-child{padding-top:0}.span-row strong{display:block;font-size:13px;font-weight:500;overflow-wrap:anywhere}.span-row code{display:block;font:12px/1.8 ui-monospace,monospace;color:var(--muted)}.span-row .failure{font-size:12px;color:#ad4734}.note{font-size:12px;color:var(--muted)}.focus .summary{display:none}.drawer-empty{color:var(--muted);font-size:13px}
+@media(max-width:700px){.toolbar{padding:10px 12px;gap:8px 12px}.actions{width:100%;margin-left:0;gap:6px}.actions button{padding:7px 9px;font-size:13px}.summary{padding:8px 12px;gap:6px 12px}.summary .engine{margin-left:0}.drawer{position:absolute;right:0;top:0;bottom:0;width:min(328px,100%);border-left:1px solid var(--line);box-shadow:-10px 0 25px #00000018;z-index:1}.notice{padding:8px 12px;font-size:12px}}
+.analysis{isolation:isolate}.empty{z-index:1;background:var(--surface)}.slow-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+@media(pointer:coarse){button{min-height:44px}}
+
+.loading-scene { width: min(80%, 1400px); margin: auto; }
+.loading-scene p { margin: 6px auto 0; }
+.loading-scene .slow-actions { margin-top: 10px; }
+.loading-tracks { display: none; }
+.empty[data-phase] { padding: 12px 0; overflow: auto; }
+.empty[data-phase] .loading-scene { text-align: left; }
+.empty[data-phase] .loading-caption { padding-left: 4%; }
+.empty[data-phase] .loading-caption strong { font-size: clamp(20px, 1.65vw, 27px); font-weight: 590; }
+.empty[data-phase] .loading-caption p { margin-left: 0; }
+.empty[data-phase] .slow-actions { justify-content: flex-start; }
+.empty[data-phase] .loading-tracks {
+  position: relative; display: grid; grid-template-rows: repeat(6, 1fr);
+  height: clamp(80px, 31dvh, 345px); margin-top: 20px; overflow: hidden;
+  padding-block: clamp(8px, 3.6dvh, 40px) clamp(4px, 2dvh, 22px);
+  background: repeating-linear-gradient(90deg, #e6ecea 0 1px, transparent 1px 8.333%);
+  mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
+}
+.loading-tracks::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 7px; border-top: 1px solid #c8d2d0;
+  background: repeating-linear-gradient(90deg, #bccac6 0 1px, transparent 1px 2.083%);
+}
+.track-row { display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid #eaefec; }
+.track-row i { height: 48%; border-radius: 3px; background: #bad0ad; transform-origin: left; }
+.track-row i:nth-child(3n + 2) { background: #85a58f; --delay: -.9s; }
+.track-row i:nth-child(3n) { background: #cadbbe; --delay: -1.7s; }
+.track-row:nth-child(even) { --row-delay: -.6s; }
+[data-phase=prepare] .track-row i { animation: gather 3s ease-in-out infinite alternate; }
+[data-phase=parse] .track-row i { animation: glow 3s ease-in-out infinite alternate; }
+.empty[data-phase] .track-row i { animation-delay: calc(var(--row-delay, 0s) + var(--delay, 0s)); }
+[data-phase=parse] .loading-tracks::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 10%; border-right: 1.5px solid #80a474;
+  background: linear-gradient(90deg, transparent, #b9d69d38); animation: scan 4s ease-in-out infinite alternate;
+}
+@keyframes gather { from { transform: translateX(-12px) scaleX(.48); opacity: .34; } to { transform: none; opacity: .87; } }
+@keyframes glow { from { opacity: .60; } to { opacity: 1; } }
+@keyframes scan { from { transform: translateX(0); } to { transform: translateX(870%); } }
+@media (max-width: 650px) {
+  .loading-scene { width: 95%; }
+  .empty[data-phase] .loading-tracks { height: clamp(80px, 25dvh, 200px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty[data-phase] .track-row i, [data-phase=parse] .loading-tracks::after { animation: none; }
+  [data-phase=parse] .loading-tracks::after { left: 44%; }
+}
+</style>
+<script src="/profiles/view.js" defer></script>
+</head>
+<body>
+<div id="app" class="app">
+ <header class="toolbar">
+  <h1 class="brand"><span class="logo" aria-hidden="true">p</span>Profile</h1>
+  <p id="status" class="status" role="status">正在读取状态</p>
+  <div class="actions">
+   <button id="toggle-info" type="button" aria-expanded="false" aria-controls="task-info"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>任务信息</button>
+   <button id="focus" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>专注分析</span></button>
+   <button id="download" type="button" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载文件</button>
+  </div>
+ </header>
+ <div class="summary"><span>任务 <code id="task-short"></code></span><span id="group"></span><time id="capture-time"></time><span class="engine">Perfetto · 服务内置</span></div>
+ <div id="notice" class="notice" hidden><p id="error" role="alert"></p><button id="analyze" type="button">重试</button></div>
+ <div id="download-notice" class="notice" hidden><p id="download-error" role="alert"></p><button id="retry-download" type="button">重试下载</button></div>
+ <main class="workspace">
+  <section class="analysis" aria-label="Profile 分析">
+   <div id="empty" class="empty">
+    <div class="loading-scene">
+     <div class="loading-caption">
+      <strong id="empty-title" role="status">正在读取 Profile</strong><p id="empty-message">文件就绪后自动打开分析器。</p>
+      <div id="slow-actions" class="slow-actions" hidden><button id="view-native" type="button">查看分析器</button><button id="retry-analysis" type="button">重新加载</button></div>
+     </div>
+     <div class="loading-tracks" aria-hidden="true">
+      <div class="track-row">
+       <i style="grid-column: 5 / span 17"></i>
+       <i style="grid-column: 24 / span 8"></i>
+       <i style="grid-column: 38 / span 24"></i>
+       <i style="grid-column: 64 / span 13"></i>
+       <i style="grid-column: 80 / span 12"></i>
+      </div>
+      <div class="track-row">
+       <i style="grid-column: 10 / span 9"></i>
+       <i style="grid-column: 21 / span 19"></i>
+       <i style="grid-column: 45 / span 12"></i>
+       <i style="grid-column: 61 / span 7"></i>
+       <i style="grid-column: 71 / span 19"></i>
+      </div>
+      <div class="track-row">
+       <i style="grid-column: 3 / span 12"></i>
+       <i style="grid-column: 17 / span 6"></i>
+       <i style="grid-column: 25 / span 9"></i>
+       <i style="grid-column: 39 / span 17"></i>
+       <i style="grid-column: 59 / span 8"></i>
+       <i style="grid-column: 74 / span 10"></i>
+       <i style="grid-column: 86 / span 9"></i>
+      </div>
+      <div class="track-row">
+       <i style="grid-column: 13 / span 16"></i>
+       <i style="grid-column: 32 / span 12"></i>
+       <i style="grid-column: 48 / span 5"></i>
+       <i style="grid-column: 57 / span 22"></i>
+       <i style="grid-column: 82 / span 5"></i>
+      </div>
+      <div class="track-row">
+       <i style="grid-column: 5 / span 6"></i>
+       <i style="grid-column: 14 / span 18"></i>
+       <i style="grid-column: 37 / span 10"></i>
+       <i style="grid-column: 52 / span 9"></i>
+       <i style="grid-column: 64 / span 14"></i>
+       <i style="grid-column: 82 / span 13"></i>
+      </div>
+      <div class="track-row">
+       <i style="grid-column: 18 / span 12"></i>
+       <i style="grid-column: 35 / span 21"></i>
+       <i style="grid-column: 62 / span 7"></i>
+       <i style="grid-column: 77 / span 14"></i>
+      </div>
+     </div>
+    </div>
+   </div>
+   <iframe id="perfetto" title="Perfetto 分析器" hidden></iframe>
+  </section>
+  <aside id="task-info" class="drawer" aria-labelledby="info-title" hidden>
+   <div class="drawer-head"><h2 id="info-title">任务信息</h2><button id="close-info" class="close" type="button" aria-label="关闭任务信息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+   <div class="tabs" role="tablist" aria-label="任务详情">
+    <button id="overview-tab" role="tab" aria-selected="true" aria-controls="overview" type="button">概览</button>
+    <button id="spans-tab" role="tab" aria-selected="false" aria-controls="correlation" type="button" tabindex="-1">Span 关联</button>
+   </div>
+   <section id="overview" role="tabpanel" aria-labelledby="overview-tab">
+    <dl id="identity"><dt>任务 ID</dt><dd id="task-id" class="code"></dd></dl>
+    <p id="metadata-pending" class="drawer-empty">文件就绪后显示执行参数与采集范围。</p>
+    <section id="scope" class="scope" hidden><h3>实际采集范围</h3><p id="scope-description"></p><p id="scope-limits"></p><ul id="boundary-counts"></ul><p>未列出的 Span 不在本文件的采集范围内。</p></section>
+    <details id="metadata" hidden><summary>完整执行元数据</summary><pre></pre></details>
+   </section>
+   <section id="correlation" role="tabpanel" aria-labelledby="spans-tab" hidden><div id="spans"></div><p class="note">按完整事件名在 Perfetto 中检索，对照对应的 Span ID。这里只列出实际采集的调用。</p></section>
+  </aside>
+ </main>
+</div>
+</body>
+</html>

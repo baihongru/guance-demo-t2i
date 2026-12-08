@@ -1,0 +1,13 @@
+{% for key, value in otel_env | dictsort %}
+{% if value %}
+        - name: {{ key }}
+          value: {{ value | tojson }}
+{% endif %}
+{% endfor %}
+{% if config.otel.use_headers %}
+        - name: OTEL_EXPORTER_OTLP_HEADERS
+          valueFrom:
+            secretKeyRef:
+              name: {{ config.cluster.application_secret | tojson }}
+              key: OTEL_EXPORTER_OTLP_HEADERS
+{% endif %}

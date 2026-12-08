@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ name | tojson }}
+  labels:
+    app.kubernetes.io/part-of: guance-demo-t2i
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+{% if config.cluster.image_pull_secret %}
+  imagePullSecrets:
+  - name: {{ config.cluster.image_pull_secret | tojson }}
+{% endif %}
+  securityContext:
+    runAsUser: 65532
+    runAsGroup: 65532
+    runAsNonRoot: true
+{% if copy %}
+    fsGroup: 65532
+{% endif %}
+  containers:
+  - name: check
+    image: {{ releases.worker.digest | tojson }}
+    command: [python, '-c', 'import time; time.sleep(3600)']
+    securityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    resources: {{ config.resources.model_check | tojson }}
+    volumeMounts:
+    - name: models
+      mountPath: /models
+      readOnly: {{ (not copy) | tojson }}
+  volumes:
+  - name: models
+    persistentVolumeClaim:
+      claimName: models

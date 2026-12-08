@@ -1,0 +1,166 @@
+{
+  "cluster": {
+    "context": "",
+    "namespace": "t2i",
+    "public_origin": "http://localhost:18088",
+    "node_port": 30088,
+    "storage_class": "",
+    "image_pull_secret": "",
+    "application_secret": "t2i-secrets",
+    "trusted_proxy_cidrs": [],
+    "profile_node_port": 30089,
+    "profile_public_origin": "http://localhost:30089"
+  },
+  "build": {
+    "engine": "docker",
+    "platform": "linux/amd64",
+    "registry": "",
+    "tag": "vue-business",
+    "base_images": {},
+    "goproxy": "https://proxy.golang.org,direct",
+    "pip_index": "https://pypi.org/simple",
+    "offline_wheels": false,
+    "buildkit_host": ""
+  },
+  "application": {
+    "username": "demo",
+    "groups": [
+      "group-a",
+      "group-b"
+    ],
+    "queue_timeout": "30m",
+    "retention": "168h",
+    "cleanup_interval": "5s",
+    "max_active": 8,
+    "inference_steps": 12,
+    "torch_threads": 2,
+    "lease_ms": 180000,
+    "execution_timeout_ms": 900000,
+    "worker_drain_seconds": 120
+  },
+  "storage": {
+    "artifacts": "2Gi",
+    "profiles": "4Gi",
+    "redis": "1Gi",
+    "models": "2Gi",
+    "model_source": "models/tiny-sd"
+  },
+  "resources": {
+    "api": {
+      "requests": {
+        "cpu": "100m",
+        "memory": "128Mi"
+      },
+      "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+      }
+    },
+    "frontend": {
+      "requests": {
+        "cpu": "50m",
+        "memory": "32Mi"
+      },
+      "limits": {
+        "cpu": "500m",
+        "memory": "128Mi"
+      }
+    },
+    "redis": {
+      "requests": {
+        "cpu": "50m",
+        "memory": "128Mi"
+      },
+      "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+      }
+    },
+    "worker": {
+      "requests": {
+        "cpu": "2",
+        "memory": "3Gi"
+      },
+      "limits": {
+        "cpu": "2",
+        "memory": "3584Mi"
+      }
+    },
+    "profile": {
+      "requests": {
+        "cpu": "50m",
+        "memory": "64Mi"
+      },
+      "limits": {
+        "cpu": "1000m",
+        "memory": "256Mi"
+      }
+    },
+    "model_check": {
+      "requests": {
+        "cpu": "100m",
+        "memory": "64Mi"
+      },
+      "limits": {
+        "cpu": "500m",
+        "memory": "128Mi"
+      }
+    }
+  },
+  "development": {
+    "frontend_host": "127.0.0.1",
+    "frontend_port": 5173,
+    "api_target": "http://127.0.0.1:8080",
+    "browser_executable": ""
+  },
+  "sync": {
+    "host": "",
+    "directory": "~/workspace/guance-demo-t2i"
+  },
+  "acceptance": {
+    "base_url": "",
+    "wait_margin_seconds": 60
+  },
+  "rum": {
+    "enabled": false,
+    "applicationId": "",
+    "clientToken": "",
+    "site": "",
+    "service": "t2i_web",
+    "env": "prod",
+    "version": "1.0.0",
+    "sessionSampleRate": 100,
+    "sessionReplaySampleRate": 100,
+    "trackUserInteractions": true,
+    "traceType": "w3c_traceparent"
+  },
+  "replicas": {
+    "redis": 1,
+    "api": 1,
+    "profile": 1,
+    "worker-a": 1,
+    "worker-b": 1,
+    "frontend": 1
+  },
+  "otel": {
+    "environment": "prod",
+    "version": "1.0.0",
+    "env": {
+      "OTEL_SDK_DISABLED": "true",
+      "OTEL_EXPORTER_OTLP_ENDPOINT": "",
+      "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+      "OTEL_TRACES_EXPORTER": "otlp",
+      "OTEL_METRICS_EXPORTER": "otlp",
+      "OTEL_TRACES_SAMPLER": "always_on",
+      "OTEL_PROPAGATORS": "tracecontext",
+      "OTEL_METRIC_EXPORT_INTERVAL": "10000"
+    },
+    "use_headers": false,
+    "worker_env": {
+      "OTEL_EXPORTER_OTLP_TIMEOUT": "1",
+      "OTEL_BSP_MAX_QUEUE_SIZE": "512",
+      "OTEL_BSP_MAX_EXPORT_BATCH_SIZE": "128",
+      "OTEL_METRIC_EXPORT_TIMEOUT": "1000"
+    }
+  }
+}

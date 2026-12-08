@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: profiles
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ config.storage.profiles | tojson }}
+{% if config.cluster.storage_class %}
+  storageClassName: {{ config.cluster.storage_class | tojson }}
+{% endif %}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profile
+spec:
+  replicas: {{ config.replicas['profile'] }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: t2i-profile
+  template:
+    metadata:
+      labels:
+        app: t2i-profile
+    spec:
+      automountServiceAccountToken: false
+{% if config.cluster.image_pull_secret %}
+      imagePullSecrets:
+      - name: {{ config.cluster.image_pull_secret | tojson }}
+{% endif %}
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        runAsNonRoot: true
+      containers:
+      - name: profile
+        image: t2i-profile
+        resources: {{ config.resources.profile | tojson }}
+        ports:
+        - containerPort: 8081
+        env:
+        - name: WORKER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ config.cluster.application_secret | tojson }}
+              key: WORKER_TOKEN
+        - name: PROFILE_READ_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: t2i-profile-access
+              key: PROFILE_READ_TOKEN
+        - name: REDIS_URL
+          value: redis://redis:6379/0
+        - name: DATA_DIR
+          value: /data
+        - name: OTEL_SERVICE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['app']
+        - name: K8S_NAMESPACE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: K8S_POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: K8S_POD_UID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: K8S_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: K8S_DEPLOYMENT_NAME
+          value: ""
+        - name: K8S_CONTAINER_NAME
+          value: ""
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: "deployment.environment.name={{ config.otel.environment }},service.version={{ config.otel.version }},k8s.namespace.name=$(K8S_NAMESPACE_NAME),k8s.pod.name=$(K8S_POD_NAME),k8s.pod.uid=$(K8S_POD_UID),k8s.node.name=$(K8S_NODE_NAME),k8s.deployment.name=$(K8S_DEPLOYMENT_NAME),k8s.container.name=$(K8S_CONTAINER_NAME),host=$(K8S_NODE_NAME),pod_name=$(K8S_POD_NAME),pod_namespace=$(K8S_NAMESPACE_NAME)"
+{% set otel_env = config.otel.env %}
+{% include "otel-env.j2" %}
+{% if "OTEL_GO_X_RESOURCE" not in otel_env %}
+        - name: OTEL_GO_X_RESOURCE
+          value: "true"
+{% endif %}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: profiles
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: profile
+spec:
+{% if config.cluster.profile_node_port %}
+  type: NodePort
+{% else %}
+  type: ClusterIP
+{% endif %}
+  selector:
+    app: t2i-profile
+  ports:
+  - port: 8081
+    targetPort: 8081
+{% if config.cluster.profile_node_port %}
+    nodePort: {{ config.cluster.profile_node_port | tojson }}
+{% endif %}
